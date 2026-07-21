@@ -1,0 +1,143 @@
+# CLI Reference
+
+## Syntax
+
+```text
+cftunnel [global options] <command> [command options]
+```
+
+`--zone NAME` can appear anywhere in the command line.
+
+## Global options
+
+| Option | Meaning |
+|---|---|
+| `--zone NAME` | Operate in one canonical Cloudflare DNS zone |
+| `--persist` | With `--zone`, register it and make it the default |
+| `--version` | Print the cftunnel application version and exit offline |
+
+## Tunnel commands
+
+### `add`
+
+```bash
+cftunnel add \
+  --hostname FQDN \
+  --type ssh|http|tcp \
+  --service URL \
+  [--name NAME] \
+  [--no-dns]
+```
+
+| Flag | Required | Meaning |
+|---|---:|---|
+| `--hostname` | yes | Public apex, subdomain, or valid leftmost wildcard |
+| `--type` | yes | `http`, `ssh`, or `tcp` |
+| `--service` | yes | Local service URL matching the selected type |
+| `--name` | no | Explicit tunnel name; sanitized for systemd |
+| `--no-dns` | no | Skip DNS route creation and propagation checks |
+
+Accepted service prefixes:
+
+| Type | Example |
+|---|---|
+| HTTP | `http://localhost:3000` |
+| HTTP with TLS origin | `https://localhost:443` |
+| SSH | `ssh://localhost:22` |
+| TCP | `tcp://localhost:6379` |
+
+`add` validates input, checks sudo access, creates or reuses a tunnel, writes private YAML, validates ingress, creates DNS unless skipped, and enables the systemd unit.
+
+### `remove`
+
+```bash
+cftunnel remove --name NAME
+```
+
+For an active zone, removal verifies the credential binding before stopping anything. If remote deletion fails, local YAML and UUID credentials are preserved.
+
+### Service operations
+
+```bash
+cftunnel start --name NAME
+cftunnel stop --name NAME
+cftunnel status --name NAME
+cftunnel logs --name NAME
+```
+
+These map a tunnel name and optional zone to its systemd instance.
+
+### `list`
+
+```bash
+cftunnel list
+cftunnel --zone example.com list
+```
+
+`list` reads hostname/service ingress routes from local zone YAML files only:
+
+- active zone: scans that zone
+- no active zone: scans `~/.cloudflared/zones/*/*.yml`
+- ignores root-level legacy YAML
+- ignores hostname-less fallback ingress rules
+- never invokes cloudflared or requires `jq`
+
+### Version
+
+```bash
+cftunnel version
+cftunnel --version
+```
+
+Both forms read the repository `VERSION` file before zone loading and dependency checks. They are offline and side-effect free.
+
+### `cli-update`
+
+```bash
+cftunnel cli-update
+```
+
+Downloads and installs the latest cloudflared binary for the supported machine architecture. This command skips the normal cloudflared version probe.
+
+## Zone commands
+
+### Register and select
+
+```bash
+cftunnel zone use example.com
+```
+
+Validates, canonicalizes, creates the zone directory, and atomically persists the default.
+
+### Show selection
+
+```bash
+cftunnel zone current
+```
+
+### Clear selection
+
+```bash
+cftunnel zone unset
+```
+
+Clears the default selection without deleting any zone data.
+
+### Authenticate
+
+```bash
+cftunnel zone login
+cftunnel --zone example.com zone login
+```
+
+Authenticates and transactionally installs the bound zone credential pair.
+
+## Commands exempt from the cloudflared version probe
+
+The following commands remain local or have their own dependency behavior:
+
+- no command
+- `version` and `--version`
+- `list`
+- `zone`
+- `cli-update`
