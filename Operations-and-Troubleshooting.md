@@ -76,6 +76,38 @@ Check that the local service is listening on the URL and port written in YAML.
 | interrupted recovery fails | Durable transaction state cannot be restored | Preserve `.credential-transaction`, fix filesystem access, and retry |
 | root credential integrity error | cloudflared wrote outside the isolated login home | Stop; verify cloudflared compatibility instead of moving/deleting root credentials |
 
+## Fail-closed discovery and creation during `add`
+
+Before creating anything, `cftunnel add` runs one read-only, exact-name Cloudflare lookup. Only a successful, empty response is read as "this tunnel does not exist yet." Every other outcome stops the command before a tunnel is created, YAML is written, DNS is touched, or systemd is changed.
+
+**Transient failures.** A DNS, network, authentication, or Cloudflare API failure during that lookup is never treated as "tunnel not found":
+
+```text
+error: could not query Cloudflare tunnels for '<name>'; no tunnel was created
+Check DNS/network connectivity and the active zone credential, then retry.
+```
+
+Fix connectivity or the active zone credential, then rerun the same `add` command.
+
+**Malformed or ambiguous responses.** Unparseable JSON, an unexpected response shape, more than one tunnel exactly matching the name, or a matched tunnel whose ID is missing or not a valid UUID all produce:
+
+```text
+error: Cloudflare tunnel discovery returned an invalid or ambiguous response; no tunnel was created
+```
+
+The captured response is never printed, even in this error path.
+
+**Uncertain creation outcomes.** If discovery finds nothing and cftunnel proceeds to create a tunnel, but the create result is a failure, unparseable, or doesn't match the requested name, cftunnel cannot confirm a usable UUID:
+
+```text
+error: tunnel creation did not return a usable UUID; remote state may have changed.
+Retry the same cftunnel add command to discover and resume safely.
+```
+
+Nothing is deleted automatically here — the create request may have reached Cloudflare even if the response was lost, so an automatic cleanup could remove a tunnel that now legitimately exists.
+
+**Retrying is always safe.** Rerunning the same `add` command after any of the above re-runs discovery. If the tunnel now exists remotely (for example, created by a prior attempt that lost its response), cftunnel reuses that tunnel instead of creating a duplicate.
+
 ## Safe removal behavior
 
 ```bash
