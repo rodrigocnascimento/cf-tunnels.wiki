@@ -97,7 +97,7 @@ cftunnel add \
   --service tcp://localhost:6379
 ```
 
-With an active zone, the hostname must be the apex, a valid subdomain, or a wildcard occupying the complete leftmost label (`*.example.com`). Cross-zone and malformed names fail before persistence, version probes, sudo, files, or Cloudflare calls.
+With an active zone, the hostname must be the apex, a valid subdomain, or a wildcard occupying the complete leftmost label (`*.example.com`). Cross-zone and malformed names fail before persistence, sudo, files, or Cloudflare calls.
 
 ## 7. Verify
 

@@ -37,7 +37,7 @@ Zone `cert.pem` and `zone.json` must both remain exact mode `600`. Generated tun
 
 ## Fail-closed ordering
 
-For `add`, command-specific input and hostname containment are validated before zone persistence, prompts, the cloudflared version probe, sudo, files, tunnel creation, or DNS work.
+For `add`, command-specific input and hostname containment are validated before zone persistence, prompts, sudo, files, tunnel creation, or DNS work. Remote tunnel discovery is read-only and happens after confirmation but before sudo; a failed, malformed, or ambiguous discovery response stops the command before any tunnel is created.
 
 For zone-scoped cloudflared calls, interrupted transactions are recovered and credential binding is verified before the binary runs.
 

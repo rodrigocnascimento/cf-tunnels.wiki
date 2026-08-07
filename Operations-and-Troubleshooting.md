@@ -100,7 +100,7 @@ Do not manually delete credentials as a first troubleshooting step.
 cftunnel cli-update
 ```
 
-Normal online commands perform a cloudflared version probe and may offer an interactive update. `list`, zone management, application version reporting, and `cli-update` itself are exempt.
+Normal commands do not perform an automatic cloudflared version check or prompt. Run `cli-update` explicitly whenever you want to check for or install an update.
 
 ## Uninstall
 
