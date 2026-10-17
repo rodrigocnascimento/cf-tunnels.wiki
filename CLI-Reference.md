@@ -91,13 +91,21 @@ cftunnel --version
 
 Both forms read the repository `VERSION` file before zone loading and dependency checks. They are offline and side-effect free.
 
-### `cli-update`
+### `upgrade`
 
 ```bash
-cftunnel cli-update
+cftunnel upgrade
 ```
 
-Downloads and installs the latest cloudflared binary for the supported machine architecture. This is the only supported way to update cloudflared — normal commands do not check or prompt for updates automatically.
+Updates cftunnel itself. It downloads the latest release, verifies its checksum and archive contents, installs it and replaces the current installation, then reports the version now in use. It reuses the same release installer as the documented install command, so both paths verify the release identically. `upgrade` is handled before zone loading, so it works even when local zone state is broken.
+
+### `cloudflared-update`
+
+```bash
+cftunnel cloudflared-update
+```
+
+Downloads and installs the latest cloudflared binary for the supported machine architecture. This is the only supported way to update cloudflared — normal commands do not check or prompt for updates automatically. Before 0.18.2 this command was called `cli-update`; the old name now fails with a rename hint.
 
 ## Zone commands
 
@@ -134,4 +142,4 @@ Authenticates and transactionally installs the bound zone credential pair.
 
 ## Dependency updates
 
-Normal commands do not perform an automatic cloudflared version check or prompt. `cli-update` is the only supported way to update the cloudflared dependency; run it explicitly when you want to check for or install an update.
+Normal commands do not perform an automatic cloudflared version check or prompt. `cloudflared-update` is the only supported way to update the cloudflared dependency, and `upgrade` is the only supported way to update cftunnel itself; run them explicitly when you want to check for or install an update.
