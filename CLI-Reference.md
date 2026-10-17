@@ -105,7 +105,7 @@ Updates cftunnel itself. It downloads the latest release, verifies its checksum 
 cftunnel cloudflared-update
 ```
 
-Downloads and installs the latest cloudflared binary for the supported machine architecture. This is the only supported way to update cloudflared — normal commands do not check or prompt for updates automatically. Before 0.18.2 this command was called `cli-update`; the old name now fails with a rename hint.
+Downloads and installs the latest cloudflared binary for the supported machine architecture. This is the only supported way to update cloudflared — normal commands do not check or prompt for updates automatically. This command was called `cli-update` before 0.19.0; that name no longer exists.
 
 ## Zone commands
 

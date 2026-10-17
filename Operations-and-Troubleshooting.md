@@ -146,7 +146,7 @@ cftunnel upgrade              # cftunnel itself
 
 Normal commands do not perform an automatic version check or prompt. Run `cloudflared-update` to check for or install a cloudflared update, and `upgrade` to install the latest cftunnel release.
 
-`cftunnel upgrade` replaces the current installation, reusing the same verified download path as the install command. It replays the installer, so it uses `sudo` exactly where installation already does (the system binaries and the unit template). Before 0.18.2 the cloudflared command was named `cli-update`; the old name now fails with a rename hint.
+`cftunnel upgrade` replaces the current installation, reusing the same verified download path as the install command. It replays the installer, so it uses `sudo` exactly where installation already does (the system binaries and the unit template). The cloudflared command was named `cli-update` before 0.19.0; that name no longer exists.
 
 ## Uninstall
 
