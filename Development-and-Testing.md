@@ -60,8 +60,9 @@ make all
 - Apply mode `600` to generated YAML and zone binding files.
 - Validate canonical zone input before forming paths.
 - Pass explicit zone arguments to helpers instead of temporarily changing global state.
-- Preserve isolated login, root credential checks, durable credential recovery, and fail-closed removal.
-- Respect the `dig` → `host` → `getent` DNS fallback.
+- Preserve isolated login, root credential checks, durable credential recovery, fail-closed removal, and fail-closed discovery (hostname preflight plus rollback).
+- In `add`, the DNS ownership preflight and rollback must only ever touch artifacts created by that run.
+- Respect the `dig` → `host` → `getent` DNS fallback; `dig`/`host` stay optional.
 - Use `(( i++ )) || true` under `set -e`.
 - Propagate validator failures out of command substitutions explicitly.
 

@@ -39,6 +39,8 @@ cftunnel resolves hostnames with this fallback chain:
 
 The first two can expose the CNAME target. `getent` returns IP addresses only, so cftunnel warns that CNAME verification is unavailable.
 
+`dig` and `host` are optional. When neither is installed, cftunnel skips DNS verification (and the pre-create ownership check described below) and warns instead of failing. The installer reports the missing tools and the package name for your distribution.
+
 Manual checks:
 
 ```bash
@@ -64,7 +66,8 @@ Check that the local service is listening on the URL and port written in YAML.
 
 | Message or symptom | Likely cause | Action |
 |---|---|---|
-| `credentials file not found` | Tunnel UUID credential is absent | Authenticate the zone and recreate or repair the tunnel |
+| `credentials not found` | The tunnel credential is absent locally (often because the derived name belongs to a tunnel created on another host) | Accept the suggested host-scoped name, pass an explicit `--name`, or re-run `add` for a tunnel this host created |
+| `... is already served by another tunnel` | The public hostname's CNAME points to a different tunnel | Use a different hostname, or reuse that tunnel's connector on this host |
 | `DNS record already exists` | Conflicting Cloudflare DNS record | Review and remove or reuse the existing record |
 | `connection refused` | Local origin is stopped or on another port | Start the service and verify its listener |
 | `502 Bad Gateway` | Cloudflare reached the tunnel but not a healthy origin | Check local service and tunnel logs |
@@ -107,6 +110,14 @@ Retry the same cftunnel add command to discover and resume safely.
 Nothing is deleted automatically here — the create request may have reached Cloudflare even if the response was lost, so an automatic cleanup could remove a tunnel that now legitimately exists.
 
 **Retrying is always safe.** Rerunning the same `add` command after any of the above re-runs discovery. If the tunnel now exists remotely (for example, created by a prior attempt that lost its response), cftunnel reuses that tunnel instead of creating a duplicate.
+
+## Cross-host tunnel names and rollback during `add`
+
+`add` derives the tunnel name from `<base-domain>-<type>`, so the *same* name is proposed on every host that manages the zone. A tunnel credential is written only on the host that created the tunnel and cannot be downloaded again, so a name created elsewhere can never be reused here.
+
+- **A tunnel with no local credential is never reused.** When discovery finds that name but this host has no credential for it, `add` suggests a host-scoped name (`<derived>-<server-hostname>`). With `--yes` (including the TUI) it uses that name automatically and announces it; interactively it asks first. If the suggested name is also taken, it stops before `sudo` and prints a copy-pasteable `add` command with an explicit `--name`.
+- **Hostname ownership preflight.** Before `sudo` and before creating anything, `add` resolves the public hostname (only when `dig`/`host` are available) and stops if it already points to a *different* tunnel's `<uuid>.cfargotunnel.com`. Missing tools, `--no-dns`, and non-tunnel records (including proxied records) fall through.
+- **No orphaned tunnels.** If ingress validation or DNS creation fails after this run created the tunnel, cftunnel deletes that tunnel and removes the YAML and credential it wrote. A tunnel that already existed is never deleted. A slow DNS propagation (or declining "continue anyway") after the route exists does not roll back.
 
 ## Safe removal behavior
 

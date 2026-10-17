@@ -121,6 +121,21 @@ cftunnel zone unset
 
 `zone unset` clears only the persistent selection. It does not delete zone directories, credentials, YAML, or tunnels.
 
+## Same domain across multiple servers
+
+Several machines can share one domain. Each machine registers the same zone and adds its own hostname:
+
+```bash
+# on server-b
+cftunnel zone use example.com
+cftunnel zone login
+cftunnel add --hostname media.example.com --type http --service http://localhost:8096
+```
+
+Different hostnames under one domain never conflict: each host gets its own tunnel and DNS route. Because the derived tunnel name (`example-com-http`) is identical on every host, a second server is offered a host-scoped name (`example-com-http-<hostname>`); with `--yes` (for example the TUI) that name is used automatically, and an interactive run asks first.
+
+This is only for *different* hostnames. To serve the *same* hostname from more than one host for availability, run additional connectors for a single tunnel instead of creating two tunnels — DNS points a hostname at exactly one tunnel.
+
 ## Headless login
 
 Run `cftunnel zone login` on the server and open the URL printed by cloudflared on another machine. Complete authorization there. The candidate credential must still be generated inside cftunnel's isolated login workflow.

@@ -9,7 +9,7 @@ This page takes you from a fresh checkout to one managed HTTP tunnel. If your do
 - `sudo`
 - `jq`
 - `cloudflared` (the installer can install or update it)
-- optional DNS tools: `dig` or `host`; `getent` is the final fallback
+- optional DNS tools: `dig` or `host` for DNS verification; `getent` is the final fallback. The installer warns when both are missing.
 
 ## Install
 
@@ -59,7 +59,7 @@ cftunnel add \
   --service http://localhost:3000
 ```
 
-After confirmation, cftunnel creates or reuses the Cloudflare tunnel, writes a private YAML file, validates ingress, creates the DNS route, waits briefly for propagation, and enables the corresponding systemd service.
+After confirmation, cftunnel creates or reuses the Cloudflare tunnel, writes a private YAML file, validates ingress, creates the DNS route, waits briefly for propagation, and enables the corresponding systemd service. Before any of that, it refuses to continue if the hostname already belongs to a different tunnel, and it never reuses a tunnel whose credential lives on another host — see [Operations and Troubleshooting](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operations-and-Troubleshooting).
 
 To manage DNS elsewhere:
 

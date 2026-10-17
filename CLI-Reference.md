@@ -34,7 +34,7 @@ cftunnel add \
 | `--hostname` | yes | Public apex, subdomain, or valid leftmost wildcard |
 | `--type` | yes | `http`, `ssh`, or `tcp` |
 | `--service` | yes | Local service URL matching the selected type |
-| `--name` | no | Explicit tunnel name; sanitized for systemd |
+| `--name` | no | Explicit tunnel name; sanitized for systemd. Also needed when a host-scoped name is already taken |
 | `--no-dns` | no | Skip DNS route creation and propagation checks |
 
 Accepted service prefixes:
@@ -46,7 +46,7 @@ Accepted service prefixes:
 | SSH | `ssh://localhost:22` |
 | TCP | `tcp://localhost:6379` |
 
-`add` validates input, checks sudo access, creates or reuses a tunnel, writes private YAML, validates ingress, creates DNS unless skipped, and enables the systemd unit.
+`add` validates input, checks hostname ownership and cross-host name conflicts, checks sudo access, creates or reuses a tunnel, writes private YAML, validates ingress, creates DNS unless skipped, and enables the systemd unit. If it created the tunnel and the ingress/DNS step fails, it removes the tunnel and the local files it created; a tunnel that already existed is left untouched. See [Operations and Troubleshooting](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operations-and-Troubleshooting) for the conflict and rollback details.
 
 ### `remove`
 
