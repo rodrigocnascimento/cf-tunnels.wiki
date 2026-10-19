@@ -131,6 +131,28 @@ cftunnel zone unset
 
 Clears the default selection without deleting any zone data.
 
+### Remove a zone
+
+```bash
+cftunnel zone remove example.com --plan
+cftunnel zone remove example.com
+cftunnel zone remove example.com --yes
+```
+
+Removes the zone completely: its tunnels and matching DNS records in
+Cloudflare, its systemd units, its local credential/YAML files, the zone
+directory, and the default pointer when it names that zone. The domain is
+mandatory and canonical; the target is never inferred from `--zone` or the
+default pointer. `--plan` previews the inventory locally with no sudo, network,
+or mutation. Without `--yes`, the command requires typing the exact zone name.
+The first remote failure stops the run and preserves that tunnel's local files
+for a safe re-run. DNS deletion needs `CF_API_TOKEN` and only touches CNAME
+records whose name and `<uuid>.cfargotunnel.com` content match the removed
+zone's tunnels; otherwise the records are listed for manual removal.
+
+See [Remove a Zone](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Remove-a-Zone)
+for the full safety model and recovery steps.
+
 ### Authenticate
 
 ```bash

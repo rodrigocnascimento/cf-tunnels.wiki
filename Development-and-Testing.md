@@ -41,6 +41,22 @@ cd tests
 ./run.sh --verbose
 ```
 
+Terminal dashboard (Ink/React on Bun):
+
+```bash
+cd packages/tui
+bun run typecheck
+bun test
+```
+
+After an application version change, rebuild the ignored runtime artifacts so
+their manifest matches `VERSION`, the package version, target, and hash:
+
+```bash
+cd packages/tui
+bun run build
+```
+
 Makefile phases are also available in `tests/`:
 
 ```bash
@@ -61,6 +77,7 @@ make all
 - Validate canonical zone input before forming paths.
 - Pass explicit zone arguments to helpers instead of temporarily changing global state.
 - Preserve isolated login, root credential checks, durable credential recovery, fail-closed removal, and fail-closed discovery (hostname preflight plus rollback).
+- `zone remove` keeps its target explicit, stops at the first remote failure, and deletes DNS only for records matching both the hostname and `<uuid>.cfargotunnel.com`; `CF_API_TOKEN` comes from the environment only.
 - In `add`, the DNS ownership preflight and rollback must only ever touch artifacts created by that run.
 - Respect the `dig` → `host` → `getent` DNS fallback; `dig`/`host` stay optional.
 - Use `(( i++ )) || true` under `set -e`.

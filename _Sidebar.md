@@ -14,6 +14,7 @@
 
 ### Operations
 
+- [Remove a Zone](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Remove-a-Zone)
 - [Operations and Troubleshooting](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operations-and-Troubleshooting)
 - [Security Model](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Security-Model)
 - [Development and Testing](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Development-and-Testing)

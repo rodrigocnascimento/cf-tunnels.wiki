@@ -86,3 +86,4 @@ Recovery copies rather than consumes its backups and keeps the marker until both
 - Restore mode `600` only after verifying the files' provenance.
 - If metadata or fingerprints are invalid, rerun `cftunnel --zone example.com zone login`.
 - If recovery cannot complete, preserve the entire zone directory before manual intervention.
+- To retire a zone entirely, use [Remove a Zone](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Remove-a-Zone) rather than deleting files by hand. `zone unset` only clears the default pointer.
