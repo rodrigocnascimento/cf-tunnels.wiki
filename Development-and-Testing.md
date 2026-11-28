@@ -2,32 +2,41 @@
 
 ## Project shape
 
-cftunnel is a pure Bash project with no package manager or build step.
+The hardened management core is Bash; the optional operational dashboard lives in `packages/tui/` (Ink + React/TypeScript on Bun, compiled into a standalone runtime for release bundles).
 
 ```text
-run.sh              entry-point parser and dispatcher
-lib/common.sh       shared errors and name handling
-lib/dns.sh          DNS resolution fallback
-lib/cloudflared.sh  cloudflared wrapper and updater
-lib/zone.sh         zone state, authentication, and binding
-lib/tunnel.sh       tunnel operations
-install.sh          installer and systemd template
-uninstall.sh        uninstaller
-tests/              shell test suite and fixtures
-spec/               technical design records
+run.sh                       entry-point parser and dispatcher
+lib/common.sh                shared errors, UUID validation, and name handling
+lib/dns.sh                   DNS resolution fallback
+lib/cloudflared.sh           cloudflared wrapper and per-zone invocation
+lib/zone.sh                  zone state, authentication, and binding
+lib/zone-remove.sh           explicit zone teardown
+lib/tunnel.sh                tunnel operations
+lib/contracts.sh             machine-readable JSON contracts
+lib/health.sh                local config, user systemd, and DNS health checks
+lib/service*.sh              per-user systemd paths, ownership record, transactions, probes, readiness, staging, update, and ops
+libexec/run-tunnel.sh        packaged connector launcher invoked by cloudflared@.service
+install.sh                   per-user transactional installer
+install-cftunnel.sh          verified release bootstrap installer
+uninstall.sh                 ownership-aware per-user uninstaller
+cf-ssh-diagnose.zsh          zero-sudo SSH/tunnel diagnostic script
+packages/tui/                Ink/Bun operational terminal dashboard
+tests/                       shell test suite, container probes, and release smoke harness
+spec/                        technical design records
 ```
 
-The installed `cftunnel` command is a symlink to `run.sh`.
+The installed `~/.local/bin/cftunnel` entry link points to the active release or checkout's `run.sh`.
 
 ## Verification
 
 Syntax:
 
 ```bash
-bash -n run.sh install.sh uninstall.sh lib/*.sh tests/*.sh
+bash -n run.sh install.sh install-cftunnel.sh uninstall.sh lib/*.sh libexec/*.sh tests/test_*.sh tests/user-systemd/*.sh
+zsh -n cf-ssh-diagnose.zsh
 ```
 
-Full suite:
+Full shell suite (each test runs with isolated `HOME`, `XDG_*`, `XDG_RUNTIME_DIR`, empty `DBUS_SESSION_BUS_ADDRESS`, and elevation-denial regressions):
 
 ```bash
 cd tests
@@ -55,6 +64,13 @@ their manifest matches `VERSION`, the package version, target, and hash:
 ```bash
 cd packages/tui
 bun run build
+```
+
+Optional rootless Podman container verification (real `systemd --user` manager and zero-`sudo` candidate release bundle, never touching host home or Cloudflare):
+
+```bash
+bash tests/user-systemd/run.sh debian12 --cloudflared "$(command -v cloudflared)"
+bash tests/release-smoke.sh --candidate
 ```
 
 Makefile phases are also available in `tests/`:

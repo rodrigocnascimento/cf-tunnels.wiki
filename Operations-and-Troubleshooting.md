@@ -3,7 +3,9 @@
 ## Daily operations
 
 ```bash
+cftunnel service check
 cftunnel list
+cftunnel health
 cftunnel status --name NAME
 cftunnel logs --name NAME
 cftunnel stop --name NAME
@@ -78,6 +80,11 @@ Check that the local service is listening on the URL and port written in YAML.
 | fingerprint mismatch | Credential and metadata are not the same pair | Run `cftunnel --zone ZONE zone login` |
 | interrupted recovery fails | Durable transaction state cannot be restored | Preserve `.credential-transaction`, fix filesystem access, and retry |
 | root credential integrity error | cloudflared wrote outside the isolated login home | Stop; verify cloudflared compatibility instead of moving/deleting root credentials |
+| `user_manager_unavailable` | `systemd --user` or D-Bus user bus is not running (for example, inside `su`/`sudo` without a user session) | Run directly as your regular login user and verify `systemctl --user status` |
+| `linger_disabled` | User lingering is not enabled; tunnels stop after logout and do not start at boot | Run `loginctl enable-linger "$USER"` (or ask a host admin once if polkit denies self-enablement) |
+| `hardening_unsupported` | Kernel/systemd/AppArmor restricts `PrivateUsers=true` or another required directive | Inspect `cftunnel service check --output json` for the failing check; do not strip hardening |
+| `legacy_install_present` | Old global `/etc/systemd/system/cloudflared@.service` or `/usr/local/bin/cftunnel` still exists | Follow [Migrating from System Services](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Migrating-from-System-Services) |
+| `cftunnel: command not found` or wrong version runs | `~/.local/bin` is missing from `PATH` or appears after `/usr/local/bin` | Add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile |
 
 ## Fail-closed discovery and creation during `add`
 
@@ -115,8 +122,8 @@ Nothing is deleted automatically here — the create request may have reached Cl
 
 `add` derives the tunnel name from `<base-domain>-<type>`, so the *same* name is proposed on every host that manages the zone. A tunnel credential is written only on the host that created the tunnel and cannot be downloaded again, so a name created elsewhere can never be reused here.
 
-- **A tunnel with no local credential is never reused.** When discovery finds that name but this host has no credential for it, `add` suggests a host-scoped name (`<derived>-<server-hostname>`). With `--yes` (including the TUI) it uses that name automatically and announces it; interactively it asks first. If the suggested name is also taken, it stops before `sudo` and prints a copy-pasteable `add` command with an explicit `--name`.
-- **Hostname ownership preflight.** Before `sudo` and before creating anything, `add` resolves the public hostname (only when `dig`/`host` are available) and stops if it already points to a *different* tunnel's `<uuid>.cfargotunnel.com`. Missing tools, `--no-dns`, and non-tunnel records (including proxied records) fall through.
+- **A tunnel with no local credential is never reused.** When discovery finds that name but this host has no credential for it, `add` suggests a host-scoped name (`<derived>-<server-hostname>`). With `--yes` (including the TUI) it uses that name automatically and announces it; interactively it asks first. If the suggested name is also taken, it stops before creating anything and prints a copy-pasteable `add` command with an explicit `--name`.
+- **Hostname ownership preflight.** Before creating anything, `add` resolves the public hostname (only when `dig`/`host` are available) and stops if it already points to a *different* tunnel's `<uuid>.cfargotunnel.com`. Missing tools, `--no-dns`, and non-tunnel records (including proxied records) fall through.
 - **No orphaned tunnels.** If ingress validation or DNS creation fails after this run created the tunnel, cftunnel deletes that tunnel and removes the YAML and credential it wrote. A tunnel that already existed is never deleted. A slow DNS propagation (or declining "continue anyway") after the route exists does not roll back.
 
 ## Safe removal behavior
@@ -146,18 +153,20 @@ cftunnel upgrade              # cftunnel itself
 
 Normal commands do not perform an automatic version check or prompt. Run `cloudflared-update` to check for or install a cloudflared update, and `upgrade` to install the latest cftunnel release.
 
-`cftunnel upgrade` replaces the current installation, reusing the same verified download path as the install command. It replays the installer, so it uses `sudo` exactly where installation already does (the system binaries and the unit template). The cloudflared command was named `cli-update` before 0.19.0; that name no longer exists.
+`cftunnel upgrade` replaces the current per-user installation without `sudo`, reusing the same verified download path as `install-cftunnel.sh`. `cftunnel cloudflared-update` atomically replaces the managed per-user `cloudflared` binary without restarting running units; it prints the exact `systemctl --user restart <unit>` command for each active tunnel. The cloudflared command was named `cli-update` before 0.19.0; that name no longer exists.
 
 ## Uninstall
+
+Run as your regular user (never as `root` or through `sudo`):
 
 ```bash
 ./uninstall.sh
 ```
 
-To request removal of cloudflared and local configuration as well:
+To request removal of the managed `cloudflared` copy, tunnel configs, or zone credentials as well:
 
 ```bash
-./uninstall.sh --remove-cloudflared --remove-configs
+./uninstall.sh --remove-cloudflared --remove-configs --remove-auth
 ```
 
-Review destructive options carefully. The uninstaller stops `cloudflared@*` services before removing the template.
+Review destructive options carefully. The uninstaller acquires the user install lock, stops and disables only the exact recorded units from `ownership.json` before removing the user template, preserves borrowed external `cloudflared` binaries and account lingering, and fails closed if an owned unit cannot be stopped cleanly.

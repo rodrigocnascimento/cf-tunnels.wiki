@@ -1,6 +1,6 @@
 # cftunnel Wiki
 
-`cftunnel` is a pure-shell CLI for exposing services through Cloudflare Tunnel while keeping each tunnel isolated, reproducible, and manageable as its own systemd service.
+`cftunnel` is a Bash CLI (with an optional bundled terminal dashboard) for exposing services through Cloudflare Tunnel while keeping each tunnel isolated, reproducible, and manageable as its own per-user `systemd --user` service — without `sudo` or root privileges.
 
 It coordinates the pieces that are otherwise easy to get out of sync:
 
@@ -8,7 +8,7 @@ It coordinates the pieces that are otherwise easy to get out of sync:
 - DNS hostname routing
 - local YAML and UUID credentials
 - per-zone authentication and credential binding
-- one hardened systemd unit per tunnel
+- one hardened per-user systemd unit per tunnel
 
 The server makes an outbound connection to Cloudflare. You do not need to open an inbound application port on your router or firewall.
 
@@ -35,16 +35,18 @@ flowchart LR
 
 ## Operate safely
 
+- [Operational TUI](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operational-TUI)
+- [Migrating from System Services](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Migrating-from-System-Services)
 - [Operations and Troubleshooting](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operations-and-Troubleshooting)
 - [Security Model](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Security-Model)
 - [Development and Testing](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Development-and-Testing)
 
 ## Core principles
 
-- One tunnel, one YAML file, one systemd service.
+- One tunnel, one YAML file, one per-user systemd service (`systemctl --user`, zero `sudo`).
 - Zone input is canonical DNS data, never an arbitrary filesystem slug.
 - Zone credentials are isolated and must remain bound to their local metadata.
-- Invalid hostnames and unsafe credentials fail before privileged or external work.
+- Invalid hostnames, missing service prerequisites, and unsafe credentials fail before external work.
 - Local listing reads local configuration; it does not pretend to be an account-wide Cloudflare inventory.
 
 For releases, see the repository [CHANGELOG](https://github.com/rodrigocnascimento/cf-tunnels/blob/main/CHANGELOG.md).

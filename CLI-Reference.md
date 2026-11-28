@@ -13,7 +13,9 @@ cftunnel [global options] <command> [command options]
 | Option | Meaning |
 |---|---|
 | `--zone NAME` | Operate in one canonical Cloudflare DNS zone |
+| `--all-zones` | Read local inventory across every registered zone (`list`/`health` only) |
 | `--persist` | With `--zone`, register it and make it the default |
+| `--output FORMAT` | Output format: `text` (default) or `json` |
 | `--version` | Print the cftunnel application version and exit offline |
 
 ## Tunnel commands
@@ -46,7 +48,15 @@ Accepted service prefixes:
 | SSH | `ssh://localhost:22` |
 | TCP | `tcp://localhost:6379` |
 
-`add` validates input, checks hostname ownership and cross-host name conflicts, checks sudo access, creates or reuses a tunnel, writes private YAML, validates ingress, creates DNS unless skipped, and enables the systemd unit. If it created the tunnel and the ingress/DNS step fails, it removes the tunnel and the local files it created; a tunnel that already existed is left untouched. See [Operations and Troubleshooting](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operations-and-Troubleshooting) for the conflict and rollback details.
+`add` validates input, checks hostname ownership and cross-host name conflicts, verifies per-user systemd readiness, creates or reuses a tunnel, writes private YAML, validates ingress, creates DNS unless skipped, records the owned unit, and enables the user systemd service (`systemctl --user`, no `sudo`). If it created the tunnel and the ingress/DNS step fails, it removes the tunnel and the local files it created; a tunnel that already existed is left untouched. See [Operations and Troubleshooting](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operations-and-Troubleshooting) for the conflict and rollback details.
+
+### `hostname remove`
+
+```bash
+cftunnel hostname remove --hostname FQDN [--plan|--yes]
+```
+
+Removes a single hostname ingress route from its local tunnel YAML, validates the updated ingress, and restarts the user systemd unit. On validation or restart failure, it restores the mode-`600` YAML and reports the rollback outcome explicitly.
 
 ### `remove`
 
@@ -54,7 +64,7 @@ Accepted service prefixes:
 cftunnel remove --name NAME
 ```
 
-For an active zone, removal verifies the credential binding before stopping anything. If remote deletion fails, local YAML and UUID credentials are preserved.
+For an active zone, removal verifies credential binding and stops/disables the user systemd unit cleanly (works even when lingering is disabled). If remote deletion fails, local YAML and UUID credentials are preserved.
 
 ### Service operations
 
@@ -63,9 +73,27 @@ cftunnel start --name NAME
 cftunnel stop --name NAME
 cftunnel status --name NAME
 cftunnel logs --name NAME
+cftunnel health
+cftunnel service check [--output text|json]
 ```
 
-These map a tunnel name and optional zone to its systemd instance.
+These map a tunnel name and optional zone to its per-user systemd instance (`systemctl --user` / `journalctl --user`, zero `sudo`).
+
+- `service check` inspects user systemd manager availability, lingering, template/launcher ownership, `cloudflared`, effective hardening, own journal access, and legacy global installation conflicts.
+- `privilege check --output json` remains as a deprecated read-only alias backed by `service check` (never calls `sudo`).
+
+### Dashboard & machine contracts
+
+```bash
+cftunnel tui
+cftunnel tui-dev
+cftunnel capabilities --output json
+cftunnel log [--limit N] [--output text|json]
+```
+
+- `tui` launches the bundled production terminal dashboard (see [Operational TUI](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operational-TUI)).
+- `capabilities --output json` reports supported JSON contracts, `service_manager: "user"`, and `privilege_escalation: false`.
+- `log` queries local structured activity events.
 
 ### `list`
 
@@ -97,7 +125,7 @@ Both forms read the repository `VERSION` file before zone loading and dependency
 cftunnel upgrade
 ```
 
-Updates cftunnel itself. It downloads the latest release, verifies its checksum and archive contents, installs it and replaces the current installation, then reports the version now in use. It reuses the same release installer as the documented install command, so both paths verify the release identically. `upgrade` is handled before zone loading, so it works even when local zone state is broken.
+Updates cftunnel itself inside the current user's account without `sudo`. It downloads the latest release, verifies its checksum and archive contents, installs it transactionally into `~/.local/share/cftunnel/`, and reports the version now in use. `upgrade` is handled before zone loading, so it works even when local zone state is broken.
 
 ### `cloudflared-update`
 
@@ -105,7 +133,7 @@ Updates cftunnel itself. It downloads the latest release, verifies its checksum 
 cftunnel cloudflared-update
 ```
 
-Downloads and installs the latest cloudflared binary for the supported machine architecture. This is the only supported way to update cloudflared — normal commands do not check or prompt for updates automatically. This command was called `cli-update` before 0.19.0; that name no longer exists.
+Atomically updates the **managed** per-user `cloudflared` binary for the host architecture without `sudo` or reloading the user manager. It refuses root execution and borrowed external binaries, leaves running tunnel units untouched, and prints exact `systemctl --user restart <unit>` commands for any active units that need a restart. Normal commands do not check or prompt for updates automatically. This command was called `cli-update` before 0.19.0; that name no longer exists.
 
 ## Zone commands
 
@@ -143,8 +171,8 @@ Removes the zone completely: its tunnels and matching DNS records in
 Cloudflare, its systemd units, its local credential/YAML files, the zone
 directory, and the default pointer when it names that zone. The domain is
 mandatory and canonical; the target is never inferred from `--zone` or the
-default pointer. `--plan` previews the inventory locally with no sudo, network,
-or mutation. Without `--yes`, the command requires typing the exact zone name.
+default pointer. `--plan` previews the inventory locally with no network,
+systemd, or file mutations. Without `--yes`, the command requires typing the exact zone name.
 The first remote failure stops the run and preserves that tunnel's local files
 for a safe re-run. DNS deletion needs `CF_API_TOKEN` and only touches CNAME
 records whose name and `<uuid>.cfargotunnel.com` content match the removed

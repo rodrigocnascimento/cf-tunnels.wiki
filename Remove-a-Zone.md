@@ -16,7 +16,7 @@ You need:
 
 - the exact canonical domain, for example `example.com`;
 - a valid zone credential (`cert.pem` + `zone.json`) when the zone has tunnels;
-- sudo access to stop and disable the units;
+- an active user systemd session (`systemctl --user`) to stop and disable the units;
 - optionally `CF_API_TOKEN` in the environment to delete the matching DNS
   records.
 
@@ -24,7 +24,7 @@ You need:
 cftunnel zone remove example.com --plan
 ```
 
-`--plan` is local-only. It does not call Cloudflare, does not run sudo, and
+`--plan` is local-only. It does not call Cloudflare, does not touch systemd, and
 changes nothing. It lists:
 
 - every tunnel found in the zone YAMLs, with its UUID and systemd unit;

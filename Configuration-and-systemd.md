@@ -2,9 +2,21 @@
 
 ## Local layout
 
-The supported zone-based layout is:
+All files live inside the current user's account — nothing is written under `/etc` or `/usr/local`:
 
 ```text
+~/.local/
+├── bin/
+│   └── cftunnel                         # entry symlink
+├── share/cftunnel/
+│   ├── current -> releases/<version>/   # active release or checkout link
+│   └── bin/cloudflared                  # managed cloudflared binary (unless borrowed)
+└── state/cftunnel/
+    └── ownership.json                   # mode-600 installation & unit record
+
+~/.config/systemd/user/
+└── cloudflared@.service                 # hardened per-user systemd template
+
 ~/.cloudflared/
 ├── .default_zone
 └── zones/
@@ -20,8 +32,9 @@ The supported zone-based layout is:
 - `zone.json` binds that credential's fingerprint to the canonical zone.
 - `<uuid>.json` is the individual tunnel runtime credential.
 - `<name>.yml` describes tunnel runtime and ingress.
+- `ownership.json` records managed vs. borrowed dependencies, attested root-ancestor metadata (`root_paths`), and the exact set of owned user units.
 
-Generated YAML and zone binding files are mode `600`.
+Generated YAML, ownership, and zone binding files are mode `600`.
 
 ## YAML shape
 
@@ -85,22 +98,39 @@ cloudflared@example.com_example-com-http.service
 
 ## Template
 
-The installer creates `/etc/systemd/system/cloudflared@.service`. Its `ExecStart` runs cloudflared with the instance's YAML configuration.
+The installer writes `$XDG_CONFIG_HOME/systemd/user/cloudflared@.service` (default `~/.config/systemd/user/cloudflared@.service`) and enables instances under `default.target`. Its `ExecStart` invokes the packaged `libexec/run-tunnel.sh` launcher, which validates the exact recorded unit, private UUID credential, and recorded `cloudflared` binary before replacing itself (`exec`) with `cloudflared`.
 
 Security and reliability directives include:
 
 | Directive | Purpose |
 |---|---|
+| `PrivateUsers=true` | Run the connector inside a single-UID user namespace |
 | `NoNewPrivileges=true` | Prevent privilege escalation |
 | `PrivateTmp=true` | Give each service a private temporary directory |
 | `RestrictAddressFamilies=AF_INET AF_INET6` | Limit socket families |
 | `RestrictRealtime=true` | Block real-time scheduling |
 | `MemoryMax=256M` | Bound memory use |
 | `LimitNOFILE=65536` | Support concurrent connections without an unbounded limit |
-| `Restart=on-failure` | Restart crashed tunnels, not cleanly stopped ones |
+| `Restart=on-failure`, `RestartSec=10` | Restart crashed tunnels with bounded frequency |
 | `StartLimitIntervalSec=30`, `StartLimitBurst=5` | Limit restart storms |
 
 Do not remove these protections when modifying the installer.
+
+## Boot persistence and lingering
+
+User systemd services start at boot without a login session and survive after the last logout only when **lingering** is enabled for the account (`loginctl show-user "$USER" -p Linger`).
+
+`install.sh` attempts `loginctl enable-linger "$USER"` directly without `sudo`. If your host polkit policy denies self-enablement, an administrator can enable it once with:
+
+```bash
+loginctl enable-linger <your-username>
+```
+
+Check lingering and all other prerequisites at any time with:
+
+```bash
+cftunnel service check
+```
 
 ## Direct systemd operations
 
@@ -113,10 +143,10 @@ cftunnel status --name example-com-http
 cftunnel logs --name example-com-http
 ```
 
-For diagnosis:
+For direct diagnosis (no `sudo` required):
 
 ```bash
-systemctl status cloudflared@example.com_example-com-http.service
-sudo journalctl -fu cloudflared@example.com_example-com-http.service
-systemctl list-units 'cloudflared@*'
+systemctl --user status cloudflared@example.com_example-com-http.service
+journalctl --user -fu cloudflared@example.com_example-com-http.service
+systemctl --user list-units 'cloudflared@*'
 ```
