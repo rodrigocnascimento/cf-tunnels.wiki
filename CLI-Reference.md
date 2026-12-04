@@ -74,13 +74,34 @@ cftunnel stop --name NAME
 cftunnel status --name NAME
 cftunnel logs --name NAME
 cftunnel health
-cftunnel service check [--output text|json]
+cftunnel service check [--refresh] [--output text|json]
 ```
 
 These map a tunnel name and optional zone to its per-user systemd instance (`systemctl --user` / `journalctl --user`, zero `sudo`).
 
-- `service check` inspects user systemd manager availability, lingering, template/launcher ownership, `cloudflared`, effective hardening, own journal access, and legacy global installation conflicts.
-- `privilege check --output json` remains as a deprecated read-only alias backed by `service check` (never calls `sudo`).
+- `service check` inspects user systemd manager availability, lingering, template/launcher ownership, `cloudflared`, cached effective hardening, own journal access, and legacy global installation conflicts.
+- `service check --refresh` explicitly re-runs the temporary hardening and own-user journal probe (also run automatically by `install.sh`) and updates the local probe cache.
+- *(Deprecated / removed in 0.22.0)* `cftunnel privilege check` was removed; use `cftunnel service check [--output text|json]`.
+
+### Uninstall
+
+```bash
+cftunnel uninstall [OPTIONS]
+```
+
+Removes `cftunnel` from the current user's account without `sudo` (works directly from standalone release installs without a git checkout).
+
+| Flag | Meaning |
+|---|---|
+| *(none, interactive)* | Lets you choose between **Only cftunnel** (preserves `cloudflared` and `~/.cloudflared/`), **Everything (`--all`)**, **Custom**, or **Cancel** |
+| `--all` | Full local cleanup: removes `cftunnel`, downloaded release bundles, local state, managed `~/.local/bin/cloudflared`, and local `~/.cloudflared/` configs/credentials |
+| `--remove-cloudflared` | Also remove the cftunnel-managed `~/.local/bin/cloudflared` (borrowed external binaries are never deleted) |
+| `--remove-configs` | Also remove local `~/.cloudflared/` configs and credentials |
+| `--remove-auth` | Also remove Cloudflare zone auth pairs (`cert.pem` + `zone.json`) while keeping tunnel YAMLs |
+| `--remove-releases` | Also remove `~/.local/share/cftunnel/releases` and local state under `~/.local/state/cftunnel` |
+| `--yes`, `-y`, `--force` | Skip interactive prompts (removes only `cftunnel` unless `--all` or `--remove-*` flags are also passed) |
+
+At the end of every run, `cftunnel uninstall` prints tailored next steps based on what was kept or removed. See [Operations and Troubleshooting](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Operations-and-Troubleshooting#uninstall) for details.
 
 ### Dashboard & machine contracts
 

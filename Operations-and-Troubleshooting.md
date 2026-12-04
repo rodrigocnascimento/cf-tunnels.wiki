@@ -83,6 +83,7 @@ Check that the local service is listening on the URL and port written in YAML.
 | `user_manager_unavailable` | `systemd --user` or D-Bus user bus is not running (for example, inside `su`/`sudo` without a user session) | Run directly as your regular login user and verify `systemctl --user status` |
 | `linger_disabled` | User lingering is not enabled; tunnels stop after logout and do not start at boot | Run `loginctl enable-linger "$USER"` (or ask a host admin once if polkit denies self-enablement) |
 | `hardening_unsupported` | Kernel/systemd/AppArmor restricts `PrivateUsers=true` or another required directive | Inspect `cftunnel service check --output json` for the failing check; do not strip hardening |
+| `hardening_unknown` / `journal_unknown` | Effective hardening or journal probe cache is missing or stale (e.g., after a kernel/systemd upgrade) | Run `cftunnel service check --refresh` (ensure `python3` is installed for socket/realtime checks) |
 | `legacy_install_present` | Old global `/etc/systemd/system/cloudflared@.service` or `/usr/local/bin/cftunnel` still exists | Follow [Migrating from System Services](https://github.com/rodrigocnascimento/cf-tunnels/wiki/Migrating-from-System-Services) |
 | `cftunnel: command not found` or wrong version runs | `~/.local/bin` is missing from `PATH` or appears after `/usr/local/bin` | Add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile |
 
@@ -160,13 +161,49 @@ Normal commands do not perform an automatic version check or prompt. Run `cloudf
 Run as your regular user (never as `root` or through `sudo`):
 
 ```bash
-./uninstall.sh
+cftunnel uninstall
 ```
 
-To request removal of the managed `cloudflared` copy, tunnel configs, or zone credentials as well:
+*(In a local checkout you can also run `./uninstall.sh` directly.)*
+
+When invoked without flags in an interactive terminal, `cftunnel uninstall` lets you choose:
+
+1. **Only cftunnel (default):** stops/disables only exact recorded user units, removes the user systemd template, `~/.local/bin/cftunnel`, and `ownership.json`, while **preserving** `cloudflared` and `~/.cloudflared/`.
+2. **Everything (`--all`):** full local cleanup — removes `cftunnel`, downloaded release bundles, local state, the cftunnel-managed `~/.local/bin/cloudflared`, and local `~/.cloudflared/` configs/credentials.
+3. **Custom:** prompts item by item (`cloudflared`, `~/.cloudflared/` configs, zone auth pairs, release bundles/state).
+4. **Cancel:** exits with no changes.
+
+For non-interactive scripts:
 
 ```bash
-./uninstall.sh --remove-cloudflared --remove-configs --remove-auth
+# Remove only cftunnel (keeps cloudflared and ~/.cloudflared/)
+cftunnel uninstall --yes
+
+# Full local cleanup
+cftunnel uninstall --all --yes
+
+# Granular flags
+cftunnel uninstall --yes --remove-cloudflared --remove-auth
 ```
 
-Review destructive options carefully. The uninstaller acquires the user install lock, stops and disables only the exact recorded units from `ownership.json` before removing the user template, preserves borrowed external `cloudflared` binaries and account lingering, and fails closed if an owned unit cannot be stopped cleanly.
+### After uninstalling — how to proceed
+
+`cftunnel uninstall` prints contextual instructions tailored to your selection:
+
+- **If you removed only `cftunnel` (kept `~/.cloudflared/` and `cloudflared`):**
+  - Your tunnel YAMLs, `<uuid>.json` credentials, and `cert.pem` are standard native `cloudflared` files. You can run any tunnel directly without `cftunnel`:
+    ```bash
+    cloudflared tunnel --config ~/.cloudflared/zones/<domain>/<tunnel>.yml run
+    ```
+  - `zone.json` and `.default_zone` are harmless metadata ignored by `cloudflared`.
+  - If you kept the managed `~/.local/bin/cloudflared` and decide later you do not want it, remove it with `rm -f ~/.local/bin/cloudflared`.
+- **If you removed only auth pairs (`--remove-auth`):**
+  - Existing tunnel YAMLs and `<uuid>.json` files still run directly with `cloudflared`, while account/DNS management requires running `cloudflared tunnel login` again.
+- **If you ran a full cleanup (`--all` or `--remove-configs`):**
+  - **Remote Cloudflare tunnels and DNS CNAME records are NOT deleted by `uninstall`.** If you also want to delete remote tunnels/DNS, either run `cftunnel zone remove <domain>` *before* uninstalling or delete them in the Cloudflare dashboard.
+- **Borrowed external `cloudflared`:** if `cftunnel` borrowed a system/external binary (`--skip-cloudflared`), uninstall never deletes it; remove it via your OS package manager if desired.
+- **User lingering (`Linger=yes`):** lingering is shared across all your user systemd services and is never disabled automatically. If no other user services need boot/logout persistence, disable it with `loginctl disable-linger "$USER"`.
+- **Reinstalling later:**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/rodrigocnascimento/cf-tunnels/main/install-cftunnel.sh | bash
+  ```

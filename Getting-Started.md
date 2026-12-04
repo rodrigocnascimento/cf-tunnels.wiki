@@ -37,7 +37,7 @@ The installer writes only inside your account:
 - `~/.config/systemd/user/cloudflared@.service` — hardened per-user systemd template
 - `~/.local/state/cftunnel/ownership.json` — private installation and unit ownership record
 
-It also attempts `loginctl enable-linger` for your own UID (without elevation) so tunnels start at boot and survive logout. If your host policy denies self-lingering, the installer prints the one-time administrator command needed.
+It also attempts `loginctl enable-linger` for your own UID (without elevation) so tunnels start at boot and survive logout, and automatically runs the effective hardening and own-user journal probe so the host is immediately ready. If your host policy denies self-lingering, the installer prints the one-time administrator command needed.
 
 Verify the application and per-user service readiness independently of Cloudflare:
 
